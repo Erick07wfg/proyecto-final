@@ -182,7 +182,7 @@
         gates.push({ top, bottom: top + len, q: q[0], ans: q[1], done: false });
         lastBottom = top + len;
     } }
-    function start() { reset(); state = 'play'; playMusic(); }
+    function start() { reset(); state = 'play'; playMusic(true); }
     function burst(x, y, col, n) { for (let i = 0; i < n; i++) {
         const a = Math.random() * 6.283, s = 60 + Math.random() * 240;
         parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .7 + Math.random() * .5, col });
@@ -199,33 +199,58 @@
     let music = new Audio('luces-de-noche.mp3');
     music.loop = true;
     music.preload = 'auto';
-    let musicOk = true, muted = false;
+    let musicOk = true, muted = false, needMusic = false;
     music.addEventListener('error', () => { musicOk = false; });
-    function playMusic() { if (muted)
-        return; try {
-        music.currentTime = 0;
-        const p = music.play();
-        if (p && p.catch)
-            p.catch(() => { });
+    function playMusic(restart) {
+        if (muted)
+            return;
+        try {
+            if (restart && music.readyState > 0)
+                music.currentTime = 0;
+        }
+        catch (e) { }
+        try {
+            const p = music.play();
+            if (p && p.catch)
+                p.catch(() => { needMusic = true; });
+        }
+        catch (e) {
+            needMusic = true;
+        }
     }
-    catch (e) { } }
+    function setMuted(m) { muted = m; if (m)
+        music.pause();
+    else if (state === 'play')
+        playMusic(false); }
     function toggle() { if (state === 'play' && !wallPrev)
         lane = 1 - lane; }
     function go() { if (state === 'menu' || (state === 'dead' && deadT > .6))
         start(); }
+    const MB = () => ({ x: W - 34, y: H - 34, r: 22 });
+    function hitMute(e) { const r = cv.getBoundingClientRect(), b = MB(); return Math.hypot(e.clientX - r.left - b.x, e.clientY - r.top - b.y) <= b.r + 8; }
+    function drawMute() {
+        const b = MB();
+        ctx.save();
+        ctx.fillStyle = 'rgba(10,14,32,.7)';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, 7);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.6)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '20px system-ui';
+        ctx.fillText(muted ? '🔇' : '🔊', b.x, b.y + 1);
+        ctx.restore();
+    }
     addEventListener('keydown', e => {
         if (e.repeat)
             return;
         const k = e.key.toLowerCase();
         if (k === 'm') {
-            muted = !muted;
-            if (muted)
-                music.pause();
-            else if (state === 'play') {
-                const p = music.play();
-                if (p && p.catch)
-                    p.catch(() => { });
-            }
+            setMuted(!muted);
             return;
         }
         if (k === 'enter') {
@@ -240,10 +265,24 @@
                 go();
         }
     });
-    cv.addEventListener('pointerdown', () => { if (state === 'play')
-        toggle();
-    else
-        go(); });
+    let downOnBtn = false;
+    cv.addEventListener('pointerdown', e => { downOnBtn = hitMute(e); if (!downOnBtn && state === 'play')
+        toggle(); });
+    cv.addEventListener('pointerup', e => {
+        if (downOnBtn) {
+            downOnBtn = false;
+            setMuted(!muted);
+            return;
+        }
+        if (state === 'play') {
+            if (needMusic && !muted) {
+                needMusic = false;
+                playMusic(false);
+            }
+        }
+        else
+            go();
+    });
     // ---------- Actualización ----------
     function update(dt) {
         t += dt;
@@ -540,13 +579,13 @@
             hud();
         ctx.restore();
         if (state === 'menu')
-            overlay('Caída Libre', ['Responde verdadero o falso de precálculo.', 'Izquierda = VERDADERO · Derecha = FALSO', 'Toca, Espacio o flechas para cambiar de lado.', 'La pared es sólida: decide antes de que llegue.', 'M = silenciar música' + (musicOk ? '' : ' (falta luces-de-noche.mp3)')]);
+            overlay('Caída Libre', ['Responde verdadero o falso de precálculo.', 'Izquierda = VERDADERO · Derecha = FALSO', 'Toca, Espacio o flechas para cambiar de lado.', 'La pared es sólida: decide antes de que llegue.', 'Botón 🔊 (o tecla M) = silenciar música' + (musicOk ? '' : ' (falta luces-de-noche.mp3)')]);
         if (state === 'dead')
             overlay('¡Pinchos! 💥', ['Puntaje final: ' + finalScore.toLocaleString('es'), 'Caíste ' + Math.floor(dist / 10) + ' m', 'Récord: ' + best.toLocaleString('es')]);
     }
     // ---------- Bucle principal ----------
     let last = performance.now();
-    function loop(n) { const dt = Math.min(.05, (n - last) / 1000); last = n; update(dt); draw(); requestAnimationFrame(loop); }
+    function loop(n) { const dt = Math.min(.05, (n - last) / 1000); last = n; update(dt); draw(); drawMute(); requestAnimationFrame(loop); }
     reset();
     requestAnimationFrame(loop);
     </script>
