@@ -1,151 +1,555 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Caída Libre: Precálculo</title>
-<style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-html,body{height:100%;margin:0;background:#0b1020;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
-#wrap{height:100%;display:flex;justify-content:center}
-canvas{height:100%;width:100%;max-width:520px;display:block;touch-action:none;user-select:none}
-</style></head><body>
-<div id="wrap"><canvas id="c"></canvas></div>
-<script>
-const Q=[["Al multiplicar ambos lados de una desigualdad por un número negativo, se invierte su sentido",1],["|x| < a, con a > 0, equivale a −a < x < a",1],["|x| > a, con a > 0, equivale a −a < x < a",0],["Toda ecuación cuadrática con coeficientes reales tiene al menos una solución real",0],["Elevar al cuadrado ambos lados de una ecuación puede introducir soluciones extrañas",1],["Si el discriminante de ax² + bx + c = 0 es cero, hay una única solución real (doble)",1],["Una gráfica representa una función si ninguna recta vertical la corta más de una vez",1],["Una función tiene inversa si pasa la prueba de la recta horizontal",1],["Una función par es simétrica respecto al origen",0],["La gráfica de y = f(x − 3) es la de f desplazada tres unidades a la derecha",1],["La gráfica de y = f(−x) es la reflexión de la de f respecto al eje x",0],["La composición de funciones es conmutativa",0],["Un polinomio de grado impar siempre tiene al menos una raíz real",1],["El teorema del residuo afirma que el residuo de dividir p(x) entre (x − c) es p(c)",1],["Toda función racional tiene al menos una asíntota vertical",0],["Si el grado del numerador es menor que el del denominador, y = 0 es asíntota horizontal",1],["Un polinomio de grado n tiene exactamente n ceros reales distintos",0],["Si c es un cero de p(x), entonces (x − c) es factor de p(x)",1],["El dominio de y = logₐ(x) son todos los números reales",0],["logₐ(xⁿ) = n·logₐ(x), con x > 0",1],["log(a + b) = log(a) + log(b)",0],["La función aˣ con a > 1 es creciente",1],["ln(x) es la función inversa de eˣ",1],["La fórmula de cambio de base es logₐ(x) = ln(x) / ln(a)",1],["El periodo de y = tan(x) es π",1],["El periodo fundamental de y = sen(x) es π",0],["El rango de y = sec(x) son todos los números reales",0],["La función coseno es par",1],["Un radián es el ángulo cuyo arco mide lo mismo que el radio",1],["La amplitud de y = 3·sen(x) es 3",1],["La ley de los senos establece que a/sen A = b/sen B = c/sen C",1],["La ley de los cosenos generaliza el teorema de Pitágoras",1],["sen(A + B) = sen A + sen B",0],["cos(2x) = cos²(x) − sen²(x)",1],["El caso LLA puede producir dos triángulos distintos",1],["El teorema de De Moivre permite calcular potencias de números complejos en forma polar",1],["En forma polar r(cos θ + i sen θ), r es el módulo del número complejo",1],["Un sistema lineal puede tener ninguna, una o infinitas soluciones",1],["Solo las matrices cuadradas pueden tener inversa",1],["La multiplicación de matrices es conmutativa",0],["Si el determinante de una matriz cuadrada es cero, la matriz es invertible",0],["Para multiplicar A·B, las columnas de A deben igualar las filas de B",1],["Un sistema inconsistente no tiene solución",1],["Una parábola es el conjunto de puntos equidistantes de un foco y una directriz",1],["En una elipse, la suma de las distancias a los dos focos es constante",1],["En una hipérbola, la diferencia de distancias a los focos es constante en valor absoluto",1],["Una circunferencia es una elipse cuyos dos focos coinciden",1],["La excentricidad de una parábola es 1",1],["La excentricidad de una elipse es mayor que 1",0],["x²/a² − y²/b² = 1 representa una elipse",0]];
-const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-let W,H,dpr;
-function resize(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
-addEventListener('resize',resize);resize();
-let best=0;try{best=+localStorage.getItem('caida-best')||0}catch(e){}
-let state='menu',dist,speed,bonus,gates,deck=[],px,lane,vx,t=0,shake=0,parts=[],pops=[],streaks=[],clouds=[],lastBottom,deadT=0,streak=0,finalScore=0;
-const LEN=380,GAP=170;
-const PY=()=>H*0.3;
-const score=()=>Math.floor(dist/10)+bonus;
-function nextQ(){if(!deck.length){deck=Q.map((q,i)=>i);for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}}return Q[deck.pop()]}
-function reset(){dist=0;speed=170;bonus=0;streak=0;gates=[];parts=[];pops=[];lane=Math.random()<.5?0:1;px=lane?W*.75:W*.25;vx=0;lastBottom=PY();
-streaks=Array.from({length:36},()=>({x:Math.random()*W,y:Math.random()*H,l:20+Math.random()*50,a:.1+Math.random()*.25}));
-clouds=Array.from({length:8},()=>({x:Math.random()*W,y:Math.random()*H,s:.6+Math.random()*1.2}));spawn()}
-function spawn(){while(lastBottom<H*1.8){const q=nextQ(),top=lastBottom+(H-PY())+speed*3.4,len=H-PY()+160;gates.push({top,bottom:top+len,q:q[0],ans:q[1],done:false});lastBottom=top+len}}
-function start(){reset();state='play';playMusic()}
-function burst(x,y,col,n){for(let i=0;i<n;i++){const a=Math.random()*6.283,s=60+Math.random()*240;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.7+Math.random()*.5,col})}}
-function die(){state='dead';deadT=0;shake=.6;finalScore=score();if(finalScore>best){best=finalScore;try{localStorage.setItem('caida-best',best)}catch(e){}}burst(px,PY(),'#ff4d5e',50);burst(px,PY(),'#ffd166',20)}
-let wallPrev=false;
-let music=new Audio('luces-de-noche.mp3');music.loop=true;music.preload='auto';let musicOk=true,muted=false;
-music.addEventListener('error',()=>{musicOk=false});
-function playMusic(){if(muted)return;try{music.currentTime=0;const p=music.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
-function toggle(){if(state==='play'&&!wallPrev)lane=1-lane}
-function go(){if(state==='menu'||(state==='dead'&&deadT>.6))start()}
-addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();
-if(k==='m'){muted=!muted;if(muted)music.pause();else if(state==='play'){const p=music.play();if(p&&p.catch)p.catch(()=>{})}return}
-if(k==='enter'){go();return}
-if([' ','arrowleft','arrowright','arrowup','arrowdown','a','d'].includes(k)){e.preventDefault();if(state==='play')toggle();else if(k===' ')go()}});
-cv.addEventListener('pointerdown',()=>{if(state==='play')toggle();else go()});
-function update(dt){t+=dt;
-if(state==='play'){
-speed=170+Math.min(270,dist/60);dist+=speed*dt;
-const tx=lane?W*.75:W*.25;vx=(tx-px)*9;px+=vx*dt;
-for(const g of gates){g.top-=speed*dt;g.bottom-=speed*dt}
-const wall=gates.some(g=>g.top<PY()+18&&g.bottom>PY()-18);
-if(wall&&!wallPrev)lane=px<W/2?0:1;
-wallPrev=wall;
-if(wall){px=lane?Math.max(px,W/2+28):Math.min(px,W/2-28)}
-lastBottom-=speed*dt;
-gates=gates.filter(g=>g.bottom>-60);spawn();
-for(const g of gates){
-if(!g.done&&g.bottom-40<=PY()+16){g.done=true;
-const ok=(px<W/2?0:1)===(g.ans?0:1);
-if(!ok){die();break}
-streak++;const pts=50+Math.min(streak,10)*5;bonus+=pts;
-pops.push({x:px,y:PY()-30,txt:'+'+pts,life:1});burst(px,PY()+10,'#5df2a0',16)}}
-}
-if(state==='dead'){deadT+=dt;vx*=.9}
-for(const s of streaks){s.y-=(speed||170)*(state==='dead'?.2:1.7)*dt;if(s.y<-s.l){s.y=H+10;s.x=Math.random()*W}}
-for(const c of clouds){c.y-=(speed||170)*.7*c.s*dt*(state==='dead'?.2:1);if(c.y<-80){c.y=H+80;c.x=Math.random()*W}}
-for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;p.life-=dt}parts=parts.filter(p=>p.life>0);
-for(const p of pops){p.y-=40*dt;p.life-=dt}pops=pops.filter(p=>p.life>0);
-shake=Math.max(0,shake-dt)}
-function wrap(s,x,y,mw,lh){const w=s.split(' ');let l='',ls=[];for(const a of w){const tt=l?l+' '+a:a;if(ctx.measureText(tt).width>mw&&l){ls.push(l);l=a}else l=tt}ls.push(l);ls.forEach((q,i)=>ctx.fillText(q,x,y+i*lh))}
-function drawBG(){const d=Math.min(1,dist/25000);
-const g=ctx.createLinearGradient(0,0,0,H);
-g.addColorStop(0,`hsl(${215-d*20},${70-d*25}%,${58-d*50}%)`);g.addColorStop(1,`hsl(${200-d*10},${75-d*30}%,${80-d*68}%)`);
-ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-ctx.globalAlpha=Math.max(0,.75-d*1.1);ctx.fillStyle='#fff';
-for(const c of clouds){const r=26*c.s;ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.arc(c.x+r*.9,c.y+r*.2,r*.8,0,7);ctx.arc(c.x-r*.9,c.y+r*.3,r*.7,0,7);ctx.fill()}
-ctx.globalAlpha=1;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.lineCap='round';
-for(const s of streaks){ctx.globalAlpha=s.a;ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x,s.y+s.l);ctx.stroke()}
-ctx.globalAlpha=1}
-function drawGate(g){
-const cx=W/2,ansLane=g.ans?0:1,badX=ansLane?0:W/2;
-ctx.fillStyle='#4a5166';ctx.fillRect(cx-8,g.top,16,g.bottom-g.top);
-ctx.fillStyle='#6b7494';for(let y=g.top;y<g.bottom;y+=28)ctx.fillRect(cx-8,y,16,14);
-ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(cx-8,g.top,16,g.bottom-g.top);
-ctx.fillStyle='#fff';ctx.fillRect(cx-11,g.top-4,22,6);
-ctx.textAlign='center';ctx.font='bold 15px system-ui';ctx.fillStyle='rgba(255,255,255,.85)';
-ctx.fillText('✔ VERDADERO',W*.25,g.top+26);ctx.fillText('✘ FALSO',W*.75,g.top+26);
-const by=g.bottom-22;
-ctx.fillStyle='#4a5166';ctx.fillRect(badX,by,W/2,22);
-ctx.fillStyle='#ff4d5e';ctx.fillRect(badX,by+16,W/2,6);
-ctx.fillStyle='#eef1f7';
-for(let x=badX;x<badX+W/2-1;x+=20){ctx.beginPath();ctx.moveTo(x,by);ctx.lineTo(x+10,by-20);ctx.lineTo(x+20,by);ctx.fill()}}
-function drawPlayer(){
-const y=PY();ctx.save();ctx.translate(px,y);
-const tilt=Math.max(-.5,Math.min(.5,vx*.0018));
-ctx.rotate(tilt+(state==='dead'?t*8:0));
-const f=Math.sin(t*16),f2=Math.sin(t*13+1);
-ctx.lineCap='round';
-ctx.strokeStyle='#161b33';ctx.lineWidth=7;
-ctx.beginPath();ctx.moveTo(-4,10);ctx.lineTo(-9-f2*5,27+f*3);ctx.moveTo(4,10);ctx.lineTo(9+f2*5,27-f*3);ctx.stroke();
-ctx.strokeStyle='#1f2750';ctx.lineWidth=6;
-ctx.beginPath();ctx.moveTo(-8,-8);ctx.lineTo(-19-f*3,-24+f*7);ctx.moveTo(8,-8);ctx.lineTo(19+f*3,-24-f*7);ctx.stroke();
-ctx.fillStyle='#f1c9a0';[[-19-f*3,-24+f*7],[19+f*3,-24-f*7]].forEach(h=>{ctx.beginPath();ctx.arc(h[0],h[1],3.2,0,7);ctx.fill()});
-ctx.fillStyle='#1f2750';ctx.beginPath();ctx.roundRect(-10,-13,20,26,5);ctx.fill();
-ctx.fillStyle='#f4f4f4';ctx.beginPath();ctx.moveTo(-3.5,-13);ctx.lineTo(3.5,-13);ctx.lineTo(0,2);ctx.fill();
-ctx.fillStyle='#b3263e';ctx.fillRect(-1.3,-10,2.6,11);
-ctx.fillStyle='#3a2416';ctx.beginPath();ctx.moveTo(-11,-12);
-ctx.quadraticCurveTo(-16-Math.abs(f)*2,-34-f2*3,-7,-40-f*2);ctx.quadraticCurveTo(0,-45,7,-40+f*2);ctx.quadraticCurveTo(16+Math.abs(f)*2,-34+f2*3,11,-12);ctx.fill();
-ctx.fillStyle='#f1c9a0';ctx.beginPath();ctx.ellipse(0,-21,9.5,10.5,0,0,7);ctx.fill();
-ctx.fillStyle='#3a2416';ctx.beginPath();ctx.moveTo(-10,-23);ctx.quadraticCurveTo(-4,-35,10,-24);ctx.quadraticCurveTo(2,-28,-10,-23);ctx.fill();
-ctx.fillStyle='#10131f';ctx.fillRect(-8,-23,7,5);ctx.fillRect(1,-23,7,5);ctx.fillRect(-1,-22,2,1.5);
-ctx.fillStyle='rgba(255,255,255,.5)';ctx.fillRect(-7,-22.5,2,1.5);ctx.fillRect(2,-22.5,2,1.5);
-ctx.fillStyle='#7a2a2a';ctx.beginPath();ctx.ellipse(0,-14,3,state==='dead'?1:3,0,0,7);ctx.fill();
-ctx.restore()}
-function hud(){
-let g=gates.find(g=>!g.done);
-ctx.textAlign='center';
-if(g&&state==='play'){
-ctx.fillStyle='rgba(10,14,32,.82)';ctx.beginPath();ctx.roundRect(12,64,W-24,92,14);ctx.fill();
-ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1.5;ctx.stroke();
-ctx.fillStyle='#fff';ctx.font='bold 18px system-ui';
-const n=ctx.measureText(g.q).width>W-60?2:1;
-wrap(g.q,W/2,n>1?100:116,W-56,24);
-ctx.font='12px system-ui';ctx.fillStyle='#9fb0d6';ctx.fillText('¿Verdadero o falso?',W/2,146)}
-ctx.textAlign='left';ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=6;
-ctx.font='bold 30px system-ui';ctx.fillText(score().toLocaleString('es'),16,40);
-ctx.font='12px system-ui';ctx.fillText('PUNTOS · '+Math.floor(dist/10)+' m',16,56);
-ctx.textAlign='right';ctx.font='bold 14px system-ui';ctx.fillText('Récord '+Math.max(best,state==='play'?score():0).toLocaleString('es'),W-16,32);
-if(streak>1&&state==='play'){ctx.fillStyle='#ffd166';ctx.fillText('Racha ×'+streak,W-16,52)}
-ctx.shadowBlur=0}
-function overlay(title,lines){
-ctx.fillStyle='rgba(8,10,24,.78)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';
-ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.fillText(title,W/2,H*.3);
-ctx.font='16px system-ui';ctx.fillStyle='#cdd6f4';lines.forEach((l,i)=>ctx.fillText(l,W/2,H*.3+44+i*26));
-ctx.fillStyle='#ffd166';ctx.font='bold 18px system-ui';
-ctx.globalAlpha=.6+.4*Math.sin(t*5);ctx.fillText('Toca o presiona Espacio para '+(state==='menu'?'empezar':'reintentar'),W/2,H*.3+44+lines.length*26+34);ctx.globalAlpha=1}
-function draw(){
-ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*16*shake,(Math.random()-.5)*16*shake);
-drawBG();
-if(state!=='menu')for(const g of gates)drawGate(g);
-if(state!=='dead'||deadT<.05){ }
-if(state==='menu'){px=W/2+Math.sin(t*2)*30;vx=Math.cos(t*2)*40;drawPlayer()}
-else if(state==='play')drawPlayer();
-for(const p of parts){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.col;ctx.fillRect(p.x-2,p.y-2,4,4)}ctx.globalAlpha=1;
-ctx.textAlign='center';ctx.font='bold 20px system-ui';
-for(const p of pops){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle='#5df2a0';ctx.fillText(p.txt,p.x,p.y)}ctx.globalAlpha=1;
-if(state!=='menu')hud();
-ctx.restore();
-if(state==='menu')overlay('Caída Libre',['Responde verdadero o falso de precálculo.','Izquierda = VERDADERO · Derecha = FALSO','Toca, Espacio o flechas para cambiar de lado.','La pared es sólida: decide antes de que llegue.','M = silenciar música'+(musicOk?'':' (falta luces-de-noche.mp3)')]);
-if(state==='dead')overlay('¡Pinchos! 💥',['Puntaje final: '+finalScore.toLocaleString('es'),'Caíste '+Math.floor(dist/10)+' m','Récord: '+best.toLocaleString('es')])}
-let last=performance.now();
-function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);draw();requestAnimationFrame(loop)}
-reset();requestAnimationFrame(loop);
-</script></body></html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Caída Libre: Precálculo</title>
+    <style>
+        :root {
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        html {
+            scroll-padding-top: env(safe-area-inset-top, 0px);
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background: #0b1020;
+            overflow: hidden;
+            font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+        }
+
+        #wrap {
+            height: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        canvas {
+            height: 100%;
+            width: 100%;
+            max-width: 520px;
+            display: block;
+            touch-action: none;
+            user-select: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="wrap"><canvas id="c"></canvas></div>
+    <script>
+    // Preguntas: [texto, 1 = verdadero, 0 = falso]
+    const Q = [
+        // Ecuaciones y desigualdades
+        ["La solución de 2x + 6 = 0 es x = −3", 1],
+        ["La solución de 3x = 12 es x = 36", 0],
+        ["La ecuación x + 1 = x + 2 no tiene solución", 1],
+        ["Al multiplicar una desigualdad por −1, su sentido se invierte", 1],
+        ["La solución de x + 3 > 5 es x > 2", 1],
+        ["La solución de −2x < 6 es x < −3", 0],
+        ["El conjunto solución de |x| < 2 es el intervalo (−2, 2)", 1],
+        ["|x| > 2 significa que x > 2 o x < −2", 1],
+        ["Las soluciones de x² = 9 son x = 3 y x = −3", 1],
+        ["Las soluciones de x² − 5x + 6 = 0 son x = 2 y x = 3", 1],
+        ["Si b² − 4ac es negativo, la ecuación cuadrática no tiene soluciones reales", 1],
+        ["La fórmula general es x = (−b ± √(b² − 4ac)) / (2a)", 1],
+        ["La ecuación x² + 1 = 0 tiene soluciones reales", 0],
+
+        // Gráficos y funciones
+        ["Una función asigna a cada valor de x exactamente un valor de y", 1],
+        ["Una gráfica es una función si ninguna recta vertical la corta en más de un punto", 1],
+        ["El dominio de f(x) = √x son todos los números reales", 0],
+        ["La gráfica de y = x² + 3 es la de y = x² desplazada 3 unidades hacia arriba", 1],
+        ["La gráfica de y = (x − 2)² es la de y = x² desplazada 2 unidades a la izquierda", 0],
+        ["La gráfica de y = −x² abre hacia abajo", 1],
+        ["En f(x) = 1/x, el valor x = 0 no pertenece al dominio", 1],
+        ["Si f(x) = 2x + 1, entonces f(3) = 7", 1],
+        ["La pendiente de y = 4x − 5 es −5", 0],
+        ["(f + g)(x) = f(x) + g(x)", 1],
+
+        // Polinómicas, factorización y racionales
+        ["Al sumar (x + 2) y (x + 3) se obtiene 2x + 5", 1],
+        ["(x + 3)² = x² + 9", 0],
+        ["(x + 3)(x − 3) = x² − 9", 1],
+        ["x² − 16 se factoriza como (x − 4)(x + 4)", 1],
+        ["x² + 9 se factoriza como (x + 3)(x + 3)", 0],
+        ["x² + 5x + 6 se factoriza como (x + 2)(x + 3)", 1],
+        ["El grado de 3x⁴ + 2x² − 7 es 4", 1],
+        ["El factor común de 6x² + 9x es 3x", 1],
+        ["La expresión 1/(x − 2) no está definida en x = 2", 1],
+        ["(x + 2)/(x + 5) se simplifica cancelando las x y da 2/5", 0],
+        ["(x² − 4)/(x − 2) se simplifica a x + 2, con x ≠ 2", 1],
+        ["Para sumar fracciones racionales se necesita un denominador común", 1],
+        ["Si p(2) = 0, entonces (x − 2) es factor de p(x)", 1],
+        ["Un polinomio de grado 3 tiene como máximo 3 raíces reales", 1],
+        ["1/((x − 1)(x + 2)) se puede escribir como A/(x − 1) + B/(x + 2)", 1],
+
+        // Logarítmicas y exponenciales
+        ["Como 2³ = 8, entonces log₂(8) = 3", 1],
+        ["log(1) = 0", 1],
+        ["log₁₀(100) = 10", 0],
+        ["log(a·b) = log(a) + log(b)", 1],
+        ["log(a + b) = log(a) + log(b)", 0],
+        ["log(a/b) = log(a) − log(b)", 1],
+        ["El logaritmo de un número negativo no está definido en los reales", 1],
+        ["Si 2ˣ = 2⁵, entonces x = 5", 1],
+        ["e⁰ = 1", 1],
+        ["ln(e) = 1", 1],
+        ["La función exponencial 2ˣ es creciente", 1],
+        ["log(xⁿ) = n·log(x), con x > 0", 1],
+        ["Al resolver una ecuación logarítmica hay que verificar que el argumento sea positivo", 1],
+
+        // Trigonométricas
+        ["sen²(x) + cos²(x) = 1", 1],
+        ["El periodo de sen(x) es 2π", 1],
+        ["La amplitud de y = 3·sen(x) es 3", 1],
+        ["El rango de sen(x) es el intervalo [−1, 1]", 1],
+        ["sen(0) = 1", 0],
+        ["cos(0) = 1", 1],
+        ["180° equivalen a π radianes", 1],
+        ["El coseno es una función par", 1],
+        ["tan(x) = sen(x) / cos(x)", 1],
+        ["El periodo de tan(x) es 2π", 0],
+        ["sen(90°) = 1", 1],
+
+        // Sistemas de ecuaciones lineales
+        ["Un sistema de dos ecuaciones lineales puede resolverse por sustitución o por eliminación", 1],
+        ["Si dos rectas se cruzan en un punto, el sistema tiene solución única", 1],
+        ["Dos rectas paralelas distintas forman un sistema sin solución", 1],
+        ["Si al resolver un sistema se llega a 0 = 0, hay infinitas soluciones", 1],
+        ["La solución de x + y = 5 y x − y = 1 es x = 3, y = 2", 1],
+        ["Un sistema formado por dos rectas idénticas tiene una sola solución", 0],
+
+        // Números complejos
+        ["i² = −1", 1],
+        ["i es un número real", 0],
+        ["El conjugado de 3 + 2i es 3 − 2i", 1],
+        ["(2 + 3i) + (1 − i) = 3 + 2i", 1],
+        ["√(−4) = 2i", 1],
+        ["El producto de un número complejo por su conjugado es un número real", 1],
+        ["(1 + i)(1 − i) = 2", 1],
+        ["El módulo de 3 + 4i es 5", 1],
+    ];
+    const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+    let W, H, dpr;
+    // ---------- Canvas ----------
+    function resize() { dpr = window.devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    addEventListener('resize', resize);
+    resize();
+    // ---------- Estado del juego ----------
+    let best = 0;
+    try {
+        best = +localStorage.getItem('caida-best') || 0;
+    }
+    catch (e) { }
+    let state = 'menu', dist, speed, bonus, gates, deck = [], px, lane, vx, t = 0, shake = 0, parts = [], pops = [], streaks = [], clouds = [], lastBottom, deadT = 0, streak = 0, finalScore = 0;
+    const LEN = 380, GAP = 170;
+    const PY = () => H * 0.37;
+    const score = () => Math.floor(dist / 10) + bonus;
+    // ---------- Lógica ----------
+    function nextQ() { if (!deck.length) {
+        deck = Q.map((q, i) => i);
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.random() * (i + 1) | 0;
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+    } return Q[deck.pop()]; }
+    function reset() {
+        dist = 0;
+        speed = 170;
+        bonus = 0;
+        streak = 0;
+        gates = [];
+        parts = [];
+        pops = [];
+        lane = Math.random() < .5 ? 0 : 1;
+        px = lane ? W * .75 : W * .25;
+        vx = 0;
+        lastBottom = PY();
+        streaks = Array.from({ length: 36 }, () => ({ x: Math.random() * W, y: Math.random() * H, l: 20 + Math.random() * 50, a: .1 + Math.random() * .25 }));
+        clouds = Array.from({ length: 8 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: .6 + Math.random() * 1.2 }));
+        spawn();
+    }
+    function spawn() { while (lastBottom < H * 1.8) {
+        const q = nextQ(), top = lastBottom + (H - PY()) + speed * 3.4, len = H - PY() + 160;
+        gates.push({ top, bottom: top + len, q: q[0], ans: q[1], done: false });
+        lastBottom = top + len;
+    } }
+    function start() { reset(); state = 'play'; playMusic(); }
+    function burst(x, y, col, n) { for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.283, s = 60 + Math.random() * 240;
+        parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .7 + Math.random() * .5, col });
+    } }
+    function die() { state = 'dead'; deadT = 0; shake = .6; finalScore = score(); if (finalScore > best) {
+        best = finalScore;
+        try {
+            localStorage.setItem('caida-best', best);
+        }
+        catch (e) { }
+    } burst(px, PY(), '#ff4d5e', 50); burst(px, PY(), '#ffd166', 20); }
+    let wallPrev = false;
+    // ---------- Música y controles ----------
+    let music = new Audio('luces-de-noche.mp3');
+    music.loop = true;
+    music.preload = 'auto';
+    let musicOk = true, muted = false;
+    music.addEventListener('error', () => { musicOk = false; });
+    function playMusic() { if (muted)
+        return; try {
+        music.currentTime = 0;
+        const p = music.play();
+        if (p && p.catch)
+            p.catch(() => { });
+    }
+    catch (e) { } }
+    function toggle() { if (state === 'play' && !wallPrev)
+        lane = 1 - lane; }
+    function go() { if (state === 'menu' || (state === 'dead' && deadT > .6))
+        start(); }
+    addEventListener('keydown', e => {
+        if (e.repeat)
+            return;
+        const k = e.key.toLowerCase();
+        if (k === 'm') {
+            muted = !muted;
+            if (muted)
+                music.pause();
+            else if (state === 'play') {
+                const p = music.play();
+                if (p && p.catch)
+                    p.catch(() => { });
+            }
+            return;
+        }
+        if (k === 'enter') {
+            go();
+            return;
+        }
+        if ([' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd'].includes(k)) {
+            e.preventDefault();
+            if (state === 'play')
+                toggle();
+            else if (k === ' ')
+                go();
+        }
+    });
+    cv.addEventListener('pointerdown', () => { if (state === 'play')
+        toggle();
+    else
+        go(); });
+    // ---------- Actualización ----------
+    function update(dt) {
+        t += dt;
+        if (state === 'play') {
+            speed = 170 + Math.min(270, dist / 60);
+            dist += speed * dt;
+            const tx = lane ? W * .75 : W * .25;
+            vx = (tx - px) * 9;
+            px += vx * dt;
+            for (const g of gates) {
+                g.top -= speed * dt;
+                g.bottom -= speed * dt;
+            }
+            const wall = gates.some(g => g.top < PY() + 18 && g.bottom > PY() - 18);
+            if (wall && !wallPrev)
+                lane = px < W / 2 ? 0 : 1;
+            wallPrev = wall;
+            if (wall) {
+                px = lane ? Math.max(px, W / 2 + 28) : Math.min(px, W / 2 - 28);
+            }
+            lastBottom -= speed * dt;
+            gates = gates.filter(g => g.bottom > -60);
+            spawn();
+            for (const g of gates) {
+                if (!g.done && g.bottom - 40 <= PY() + 16) {
+                    g.done = true;
+                    const ok = (px < W / 2 ? 0 : 1) === (g.ans ? 0 : 1);
+                    if (!ok) {
+                        die();
+                        break;
+                    }
+                    streak++;
+                    const pts = 50 + Math.min(streak, 10) * 5;
+                    bonus += pts;
+                    pops.push({ x: px, y: PY() - 30, txt: '+' + pts, life: 1 });
+                    burst(px, PY() + 10, '#5df2a0', 16);
+                }
+            }
+        }
+        if (state === 'dead') {
+            deadT += dt;
+            vx *= .9;
+        }
+        for (const s of streaks) {
+            s.y -= (speed || 170) * (state === 'dead' ? .2 : 1.7) * dt;
+            if (s.y < -s.l) {
+                s.y = H + 10;
+                s.x = Math.random() * W;
+            }
+        }
+        for (const c of clouds) {
+            c.y -= (speed || 170) * .7 * c.s * dt * (state === 'dead' ? .2 : 1);
+            if (c.y < -80) {
+                c.y = H + 80;
+                c.x = Math.random() * W;
+            }
+        }
+        for (const p of parts) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 300 * dt;
+            p.life -= dt;
+        }
+        parts = parts.filter(p => p.life > 0);
+        for (const p of pops) {
+            p.y -= 40 * dt;
+            p.life -= dt;
+        }
+        pops = pops.filter(p => p.life > 0);
+        shake = Math.max(0, shake - dt);
+    }
+    // ---------- Dibujo ----------
+    function wrap(s, x, y, mw, lh) { const w = s.split(' '); let l = '', ls = []; for (const a of w) {
+        const tt = l ? l + ' ' + a : a;
+        if (ctx.measureText(tt).width > mw && l) {
+            ls.push(l);
+            l = a;
+        }
+        else
+            l = tt;
+    } ls.push(l); ls.forEach((q, i) => ctx.fillText(q, x, y + i * lh)); }
+    function drawBG() {
+        const d = Math.min(1, dist / 25000);
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, `hsl(${215 - d * 20},${70 - d * 25}%,${58 - d * 50}%)`);
+        g.addColorStop(1, `hsl(${200 - d * 10},${75 - d * 30}%,${80 - d * 68}%)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = Math.max(0, .75 - d * 1.1);
+        ctx.fillStyle = '#fff';
+        for (const c of clouds) {
+            const r = 26 * c.s;
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, r, 0, 7);
+            ctx.arc(c.x + r * .9, c.y + r * .2, r * .8, 0, 7);
+            ctx.arc(c.x - r * .9, c.y + r * .3, r * .7, 0, 7);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        for (const s of streaks) {
+            ctx.globalAlpha = s.a;
+            ctx.beginPath();
+            ctx.moveTo(s.x, s.y);
+            ctx.lineTo(s.x, s.y + s.l);
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+    }
+    function drawGate(g) {
+        const cx = W / 2, ansLane = g.ans ? 0 : 1, badX = ansLane ? 0 : W / 2;
+        ctx.fillStyle = '#4a5166';
+        ctx.fillRect(cx - 8, g.top, 16, g.bottom - g.top);
+        ctx.fillStyle = '#6b7494';
+        for (let y = g.top; y < g.bottom; y += 28)
+            ctx.fillRect(cx - 8, y, 16, 14);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx - 8, g.top, 16, g.bottom - g.top);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(cx - 11, g.top - 4, 22, 6);
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 15px system-ui';
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.fillText('✔ VERDADERO', W * .25, g.top + 26);
+        ctx.fillText('✘ FALSO', W * .75, g.top + 26);
+        const by = g.bottom - 22;
+        ctx.fillStyle = '#4a5166';
+        ctx.fillRect(badX, by, W / 2, 22);
+        ctx.fillStyle = '#ff4d5e';
+        ctx.fillRect(badX, by + 16, W / 2, 6);
+        ctx.fillStyle = '#eef1f7';
+        for (let x = badX; x < badX + W / 2 - 1; x += 20) {
+            ctx.beginPath();
+            ctx.moveTo(x, by);
+            ctx.lineTo(x + 10, by - 20);
+            ctx.lineTo(x + 20, by);
+            ctx.fill();
+        }
+    }
+    function drawPlayer() {
+        const y = PY();
+        ctx.save();
+        ctx.translate(px, y);
+        const tilt = Math.max(-.5, Math.min(.5, vx * .0018));
+        ctx.rotate(tilt + (state === 'dead' ? t * 8 : 0));
+        const f = Math.sin(t * 16), f2 = Math.sin(t * 13 + 1);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#161b33';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-4, 10);
+        ctx.lineTo(-9 - f2 * 5, 27 + f * 3);
+        ctx.moveTo(4, 10);
+        ctx.lineTo(9 + f2 * 5, 27 - f * 3);
+        ctx.stroke();
+        ctx.strokeStyle = '#1f2750';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-8, -8);
+        ctx.lineTo(-19 - f * 3, -24 + f * 7);
+        ctx.moveTo(8, -8);
+        ctx.lineTo(19 + f * 3, -24 - f * 7);
+        ctx.stroke();
+        ctx.fillStyle = '#f1c9a0';
+        [[-19 - f * 3, -24 + f * 7], [19 + f * 3, -24 - f * 7]].forEach(h => { ctx.beginPath(); ctx.arc(h[0], h[1], 3.2, 0, 7); ctx.fill(); });
+        ctx.fillStyle = '#1f2750';
+        ctx.beginPath();
+        ctx.roundRect(-10, -13, 20, 26, 5);
+        ctx.fill();
+        ctx.fillStyle = '#f4f4f4';
+        ctx.beginPath();
+        ctx.moveTo(-3.5, -13);
+        ctx.lineTo(3.5, -13);
+        ctx.lineTo(0, 2);
+        ctx.fill();
+        ctx.fillStyle = '#b3263e';
+        ctx.fillRect(-1.3, -10, 2.6, 11);
+        ctx.fillStyle = '#3a2416';
+        ctx.beginPath();
+        ctx.moveTo(-11, -12);
+        ctx.quadraticCurveTo(-16 - Math.abs(f) * 2, -34 - f2 * 3, -7, -40 - f * 2);
+        ctx.quadraticCurveTo(0, -45, 7, -40 + f * 2);
+        ctx.quadraticCurveTo(16 + Math.abs(f) * 2, -34 + f2 * 3, 11, -12);
+        ctx.fill();
+        ctx.fillStyle = '#f1c9a0';
+        ctx.beginPath();
+        ctx.ellipse(0, -21, 9.5, 10.5, 0, 0, 7);
+        ctx.fill();
+        ctx.fillStyle = '#3a2416';
+        ctx.beginPath();
+        ctx.moveTo(-10, -23);
+        ctx.quadraticCurveTo(-4, -35, 10, -24);
+        ctx.quadraticCurveTo(2, -28, -10, -23);
+        ctx.fill();
+        ctx.fillStyle = '#10131f';
+        ctx.fillRect(-8, -23, 7, 5);
+        ctx.fillRect(1, -23, 7, 5);
+        ctx.fillRect(-1, -22, 2, 1.5);
+        ctx.fillStyle = 'rgba(255,255,255,.5)';
+        ctx.fillRect(-7, -22.5, 2, 1.5);
+        ctx.fillRect(2, -22.5, 2, 1.5);
+        ctx.fillStyle = '#7a2a2a';
+        ctx.beginPath();
+        ctx.ellipse(0, -14, 3, state === 'dead' ? 1 : 3, 0, 0, 7);
+        ctx.fill();
+        ctx.restore();
+    }
+    function hud() {
+        let g = gates.find(g => !g.done);
+        ctx.textAlign = 'center';
+        if (g && state === 'play') {
+            ctx.fillStyle = 'rgba(10,14,32,.82)';
+            ctx.beginPath();
+            ctx.roundRect(12, 64, W - 24, 92, 14);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,.25)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 18px system-ui';
+            const n = ctx.measureText(g.q).width > W - 60 ? 2 : 1;
+            wrap(g.q, W / 2, n > 1 ? 100 : 116, W - 56, 24);
+            ctx.font = '12px system-ui';
+            ctx.fillStyle = '#9fb0d6';
+            ctx.fillText('¿Verdadero o falso?', W / 2, 146);
+        }
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#fff';
+        ctx.shadowColor = 'rgba(0,0,0,.5)';
+        ctx.shadowBlur = 6;
+        ctx.font = 'bold 30px system-ui';
+        ctx.fillText(score().toLocaleString('es'), 16, 40);
+        ctx.font = '12px system-ui';
+        ctx.fillText('PUNTOS · ' + Math.floor(dist / 10) + ' m', 16, 56);
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 14px system-ui';
+        ctx.fillText('Récord ' + Math.max(best, state === 'play' ? score() : 0).toLocaleString('es'), W - 16, 32);
+        if (streak > 1 && state === 'play') {
+            ctx.fillStyle = '#ffd166';
+            ctx.fillText('Racha ×' + streak, W - 16, 52);
+        }
+        ctx.shadowBlur = 0;
+    }
+    function overlay(title, lines) {
+        ctx.fillStyle = 'rgba(8,10,24,.78)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 34px system-ui';
+        ctx.fillText(title, W / 2, H * .3);
+        ctx.font = '16px system-ui';
+        ctx.fillStyle = '#cdd6f4';
+        lines.forEach((l, i) => ctx.fillText(l, W / 2, H * .3 + 44 + i * 26));
+        ctx.fillStyle = '#ffd166';
+        ctx.font = 'bold 18px system-ui';
+        ctx.globalAlpha = .6 + .4 * Math.sin(t * 5);
+        ctx.fillText('Toca o presiona Espacio para ' + (state === 'menu' ? 'empezar' : 'reintentar'), W / 2, H * .3 + 44 + lines.length * 26 + 34);
+        ctx.globalAlpha = 1;
+    }
+    function draw() {
+        ctx.save();
+        if (shake > 0)
+            ctx.translate((Math.random() - .5) * 16 * shake, (Math.random() - .5) * 16 * shake);
+        drawBG();
+        if (state !== 'menu')
+            for (const g of gates)
+                drawGate(g);
+        if (state !== 'dead' || deadT < .05) { }
+        if (state === 'menu') {
+            px = W / 2 + Math.sin(t * 2) * 30;
+            vx = Math.cos(t * 2) * 40;
+            drawPlayer();
+        }
+        else if (state === 'play')
+            drawPlayer();
+        for (const p of parts) {
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.col;
+            ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+        }
+        ctx.globalAlpha = 1;
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 20px system-ui';
+        for (const p of pops) {
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = '#5df2a0';
+            ctx.fillText(p.txt, p.x, p.y);
+        }
+        ctx.globalAlpha = 1;
+        if (state !== 'menu')
+            hud();
+        ctx.restore();
+        if (state === 'menu')
+            overlay('Caída Libre', ['Responde verdadero o falso de precálculo.', 'Izquierda = VERDADERO · Derecha = FALSO', 'Toca, Espacio o flechas para cambiar de lado.', 'La pared es sólida: decide antes de que llegue.', 'M = silenciar música' + (musicOk ? '' : ' (falta luces-de-noche.mp3)')]);
+        if (state === 'dead')
+            overlay('¡Pinchos! 💥', ['Puntaje final: ' + finalScore.toLocaleString('es'), 'Caíste ' + Math.floor(dist / 10) + ' m', 'Récord: ' + best.toLocaleString('es')]);
+    }
+    // ---------- Bucle principal ----------
+    let last = performance.now();
+    function loop(n) { const dt = Math.min(.05, (n - last) / 1000); last = n; update(dt); draw(); requestAnimationFrame(loop); }
+    reset();
+    requestAnimationFrame(loop);
+    </script>
+</body>
+
+</html>
